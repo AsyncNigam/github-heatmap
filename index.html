@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>AsyncNigam · GitHub Contributions</title>
+<meta name="description" content="GitHub contribution heatmap for AsyncNigam" />
+<meta property="og:title" content="AsyncNigam · GitHub Contributions" />
+<meta property="og:description" content="Live GitHub contribution heatmap" />
+<meta property="og:type" content="website" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #080b10;
+  --surface: #0e1318;
+  --surface2: #151c24;
+  --border: #1e2a35;
+  --border2: #243040;
+  --text: #d8e8f0;
+  --muted: #4a6070;
+  --muted2: #6a8090;
+  --accent: #00e5a0;
+  --accent2: #00b87a;
+  --g0: #0e1318;
+  --g1: #003d28;
+  --g2: #006644;
+  --g3: #00a36a;
+  --g4: #00e5a0;
+}
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Syne', sans-serif;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 1.25rem;
+  overflow-x: hidden;
+}
+
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--border) 1px, transparent 1px),
+    linear-gradient(90deg, var(--border) 1px, transparent 1px);
+  background-size: 40px 40px;
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: 0;
+}
+
+.page {
+  width: 100%;
+  max-width: 900px;
+  position: relative;
+  z-index: 1;
+}
+
+/* ── HEADER ── */
+.header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 2rem;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.avatar-ring {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.avatar-ring::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(var(--accent), var(--accent2), var(--g1), var(--accent));
+  animation: spin 4s linear infinite;
+  z-index: 0;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.avatar-img {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: block;
+  position: relative;
+  z-index: 1;
+  border: 3px solid var(--bg);
+  object-fit: cover;
+}
+
+.name-block { display: flex; flex-direction: column; gap: 4px; }
+
+.display-name {
+  font-size: 1.5rem;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 1;
+  color: var(--text);
+}
+
+.display-name a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.display-name a:hover { color: var(--accent); }
+
+.display-handle {
+  font-family: 'Space Mono', monospace;
+  font-size: 11px;
+  color: var(--muted2);
+  letter-spacing: 0.5px;
+}
+
+.header-meta {
+  text-align: right;
+}
+
+.meta-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0,229,160,0.07);
+  border: 1px solid rgba(0,229,160,0.2);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--accent);
+  letter-spacing: 0.5px;
+}
+
+.meta-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  animation: pulse 2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.5; transform: scale(0.7); }
+}
+
+/* ── CARD ── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 1.75rem 2rem;
+  position: relative;
+  overflow: hidden;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.5s ease, transform 0.5s ease;
+}
+
+.card.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+/* ── STATS ── */
+.stats-row {
+  display: flex;
+  gap: 0;
+  margin-bottom: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.stat {
+  flex: 1;
+  padding: 14px 18px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.stat:last-child { border-right: none; }
+
+.stat-val {
+  font-family: 'Space Mono', monospace;
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: var(--accent);
+  line-height: 1;
+  letter-spacing: -1px;
+}
+
+.stat-lbl {
+  font-size: 10px;
+  color: var(--muted2);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 500;
+}
+
+/* ── RANGE LABEL ── */
+.range-label {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+  margin-bottom: 10px;
+  letter-spacing: 0.5px;
+}
+
+/* ── HEATMAP ── */
+.months-row {
+  display: flex;
+  padding-left: 28px;
+  margin-bottom: 5px;
+  overflow: hidden;
+}
+.month-lbl {
+  font-size: 9px;
+  color: var(--muted);
+  font-family: 'Space Mono', monospace;
+  flex-shrink: 0;
+}
+
+.grid-wrap { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
+.grid-wrap::-webkit-scrollbar { height: 3px; }
+.grid-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+.day-lbls {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  width: 26px;
+  flex-shrink: 0;
+  padding-top: 1px;
+}
+.day-lbl {
+  font-size: 8.5px;
+  color: var(--muted);
+  height: 13px;
+  line-height: 13px;
+  font-family: 'Space Mono', monospace;
+  text-align: right;
+  padding-right: 4px;
+}
+
+.grid { display: flex; gap: 3px; }
+.week-col { display: flex; flex-direction: column; gap: 3px; }
+
+.cell {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  flex-shrink: 0;
+  cursor: default;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.cell:hover {
+  transform: scale(1.4);
+  z-index: 10;
+  position: relative;
+  box-shadow: 0 0 8px rgba(0,229,160,0.4);
+}
+
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 14px;
+  justify-content: flex-end;
+}
+.leg-lbl { font-size: 9px; color: var(--muted); font-family: 'Space Mono', monospace; }
+.leg-cell { width: 11px; height: 11px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── TOOLTIP ── */
+.tooltip {
+  position: fixed;
+  background: var(--surface2);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  padding: 6px 11px;
+  font-size: 11px;
+  font-family: 'Space Mono', monospace;
+  color: var(--text);
+  pointer-events: none;
+  z-index: 9999;
+  display: none;
+  white-space: nowrap;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.5);
+}
+
+/* ── SKELETON ── */
+.skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--border2);
+  border-radius: 16px;
+  padding: 1.75rem 2rem;
+  overflow: hidden;
+  position: relative;
+}
+
+.skeleton-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--accent), transparent);
+}
+
+.skeleton-stats {
+  display: flex;
+  gap: 0;
+  margin-bottom: 2rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.skeleton-stat {
+  flex: 1;
+  padding: 14px 18px;
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.skeleton-stat:last-child { border-right: none; }
+
+.skel {
+  background: var(--surface2);
+  border-radius: 4px;
+  position: relative;
+  overflow: hidden;
+}
+.skel::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.04) 50%, transparent 100%);
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
+.skel-num { height: 28px; width: 60px; }
+.skel-lbl { height: 9px; width: 80px; }
+.skel-grid { height: 100px; border-radius: 6px; }
+
+/* ── ERROR ── */
+.error-msg {
+  font-family: 'Space Mono', monospace;
+  font-size: 12px;
+  color: #ff5f6b;
+  background: rgba(255,95,107,0.08);
+  border: 1px solid rgba(255,95,107,0.2);
+  border-radius: 8px;
+  padding: 12px 16px;
+  display: none;
+}
+.error-msg.visible { display: block; }
+
+/* ── FOOTER ── */
+.footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 1.25rem;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.footer-left {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+.footer-right {
+  font-family: 'Space Mono', monospace;
+  font-size: 10px;
+  color: var(--muted);
+}
+.footer-right a { color: var(--muted); text-decoration: none; }
+.footer-right a:hover { color: var(--accent); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 600px) {
+  .card, .skeleton-card { padding: 1.25rem 1rem; }
+  .stats-row, .skeleton-stats { flex-direction: column; border: none; gap: 1px; }
+  .stat, .skeleton-stat {
+    border-right: none;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+  }
+  .stat-val { font-size: 1.3rem; }
+  .header { align-items: flex-start; }
+  .header-meta { width: 100%; text-align: left; }
+}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="header">
+    <div class="identity">
+      <div class="avatar-ring">
+        <img class="avatar-img" id="avatar-img" src="" alt="AsyncNigam" />
+      </div>
+      <div class="name-block">
+        <div class="display-name">
+          <a href="https://github.com/AsyncNigam" target="_blank" rel="noopener">AsyncNigam</a>
+        </div>
+        <div class="display-handle" id="handle-sub">loading contributions…</div>
+      </div>
+    </div>
+    <div class="header-meta">
+      <div class="meta-badge">LIVE · GITHUB</div>
+    </div>
+  </div>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <!-- Skeleton loader -->
+  <div class="skeleton-card" id="skeleton">
+    <div class="skeleton-stats">
+      <div class="skeleton-stat">
+        <div class="skel skel-num"></div>
+        <div class="skel skel-lbl"></div>
+      </div>
+      <div class="skeleton-stat">
+        <div class="skel skel-num"></div>
+        <div class="skel skel-lbl"></div>
+      </div>
+      <div class="skeleton-stat">
+        <div class="skel skel-num"></div>
+        <div class="skel skel-lbl"></div>
+      </div>
+    </div>
+    <div class="skel skel-grid"></div>
+  </div>
+
+  <!-- Real card -->
+  <div class="card" id="card">
+    <div class="stats-row">
+      <div class="stat">
+        <div class="stat-val" id="s-total">0</div>
+        <div class="stat-lbl">contributions</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="s-streak">0</div>
+        <div class="stat-lbl">longest streak</div>
+      </div>
+      <div class="stat">
+        <div class="stat-val" id="s-best">0</div>
+        <div class="stat-lbl">best day</div>
+      </div>
+    </div>
+
+    <div class="range-label" id="range-label"></div>
+    <div class="months-row" id="months-row"></div>
+    <div class="grid-wrap">
+      <div class="day-lbls">
+        <div class="day-lbl"></div>
+        <div class="day-lbl">Mon</div>
+        <div class="day-lbl"></div>
+        <div class="day-lbl">Wed</div>
+        <div class="day-lbl"></div>
+        <div class="day-lbl">Fri</div>
+        <div class="day-lbl"></div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+    <div class="legend">
+      <span class="leg-lbl">less</span>
+      <div class="leg-cell" style="background:var(--g0);border:1px solid var(--border2)"></div>
+      <div class="leg-cell" style="background:var(--g1)"></div>
+      <div class="leg-cell" style="background:var(--g2)"></div>
+      <div class="leg-cell" style="background:var(--g3)"></div>
+      <div class="leg-cell" style="background:var(--g4)"></div>
+      <span class="leg-lbl">more</span>
+    </div>
+  </div>
+
+  <div class="footer">
+    <div class="footer-left" id="footer-updated"></div>
+    <div class="footer-right">
+      data via <a href="https://github-contributions-api.jogruber.de" target="_blank" rel="noopener">github-contributions-api</a>
+    </div>
+  </div>
+
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+const USERNAME = 'AsyncNigam';
+const PALETTE = ['#0e1318','#003d28','#006644','#00a36a','#00e5a0'];
+
+function getColor(count, max) {
+  if (count === 0) return PALETTE[0];
+  const r = count / max;
+  if (r < 0.1) return PALETTE[1];
+  if (r < 0.3) return PALETTE[2];
+  if (r < 0.6) return PALETTE[3];
+  return PALETTE[4];
+}
+
+function today() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+// FIX 1 & 2: renamed return key from `startDate` → `realStart` everywhere,
+// and compute realStart cleanly via date arithmetic that can't produce
+// negative getDate() values (setDate handles month/year roll-over natively).
+function getLast365(contributions) {
+  const map = {};
+  contributions.forEach(c => (map[c.date] = c.count));
+
+  const todayD = today();
+
+  // The inclusive window is [realStart … todayD] — exactly 365 days.
+  const realStart = new Date(todayD);
+  realStart.setDate(realStart.getDate() - 364);   // safe: JS Date handles underflow
+
+  // Snap back to the nearest preceding Sunday for column alignment.
+  const snapStart = new Date(realStart);
+  snapStart.setDate(snapStart.getDate() - snapStart.getDay());
+
+  const result = [];
+  const cur = new Date(snapStart);
+  while (cur <= todayD) {
+    const iso = cur.toISOString().slice(0, 10);
+    result.push({
+      date: iso,
+      count: map[iso] || 0,
+      real: cur >= realStart,   // padding cells before the 365-day window
+    });
+    cur.setDate(cur.getDate() + 1);
+  }
+
+  // FIX 3: return realStart (the human-readable window start) separately from
+  // snapStart so the caller can use the correct date for the range label,
+  // instead of recomputing it independently and risking a ±6-day mismatch.
+  return { days: result, realStart, endDate: todayD };
+}
+
+function calcStreak(days) {
+  let max = 0, cur = 0;
+  [...days].sort((a, b) => a.date.localeCompare(b.date)).forEach(d => {
+    if (d.count > 0) { cur++; max = Math.max(max, cur); }
+    else cur = 0;
+  });
+  return max;
+}
+
+function formatDate(d) {
+  return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+// FIX 3 (cont.): renderGrid now receives realStart directly and uses it
+// for the range label — no independent recomputation.
+function renderGrid(days, realStart, endDate) {
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  const tooltip = document.getElementById('tooltip');
+  const max = Math.max(...days.map(d => d.count), 1);
+
+  // Build weeks (7-day columns)
+  const weeks = [];
+  let week = [];
+  days.forEach((d, i) => {
+    week.push(d);
+    if ((i + 1) % 7 === 0) { weeks.push(week); week = []; }
+  });
+  if (week.length) weeks.push(week);
+
+  // Month label positions: first week-column index where that month appears
+  const monthPos = {};
+  weeks.forEach((w, wi) => {
+    w.forEach(d => {
+      if (!d || !d.real) return;
+      const m = d.date.slice(5, 7);
+      if (!(m in monthPos)) monthPos[m] = wi;
+    });
+  });
+
+  const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mRow = document.getElementById('months-row');
+  mRow.innerHTML = '';
+  for (let wi = 0; wi < weeks.length; wi++) {
+    const el = document.createElement('span');
+    const m = Object.keys(monthPos).find(k => monthPos[k] === wi);
+    if (m) {
+      el.className = 'month-lbl';
+      el.textContent = mNames[parseInt(m, 10) - 1];
+      el.style.cssText = 'width:39px;flex-shrink:0;display:inline-block;';
+    } else {
+      el.style.cssText = 'width:14px;flex-shrink:0;display:inline-block;';
+    }
+    mRow.appendChild(el);
+  }
+
+  // Draw cells
+  const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  weeks.forEach(w => {
+    const col = document.createElement('div');
+    col.className = 'week-col';
+    for (let i = 0; i < 7; i++) {
+      const cell = document.createElement('div');
+      cell.className = 'cell';
+      const day = w[i];
+      if (day && day.real) {
+        cell.style.background = getColor(day.count, max);
+        if (day.count === 0) cell.style.border = '1px solid #1e2a35';
+        cell.addEventListener('mousemove', e => {
+          tooltip.style.display = 'block';
+          tooltip.style.left = (e.clientX + 14) + 'px';
+          tooltip.style.top  = (e.clientY - 38) + 'px';
+          const dn = DAY_NAMES[new Date(day.date + 'T12:00:00').getDay()];
+          tooltip.textContent =
+            `${day.count} contribution${day.count !== 1 ? 's' : ''} · ${dn}, ${day.date}`;
+        });
+        cell.addEventListener('mouseleave', () => (tooltip.style.display = 'none'));
+      } else {
+        cell.style.background = 'transparent';
+      }
+      col.appendChild(cell);
+    }
+    grid.appendChild(col);
+  });
+
+  // Range label now uses the realStart passed in, not a recomputed value
+  document.getElementById('range-label').textContent =
+    `${formatDate(realStart)} → ${formatDate(endDate)}`;
+}
+
+async function loadContributions() {
+  const errEl = document.getElementById('error-msg');
+  errEl.classList.remove('visible');
+
+  try {
+    const res = await fetch(`https://github-contributions-api.jogruber.de/v4/${USERNAME}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const json = await res.json();
+
+    // Avatar
+    const avatarImg = document.getElementById('avatar-img');
+    avatarImg.src = `https://github.com/${USERNAME}.png?size=96`;
+    avatarImg.onerror = () => { avatarImg.src = ''; };
+
+    // FIX 1: destructure using the correct key name `realStart` (was `startDate`)
+    const { days, realStart, endDate } = getLast365(json.contributions);
+    const realDays = days.filter(d => d.real);
+
+    const total  = realDays.reduce((s, d) => s + d.count, 0);
+    const best   = Math.max(...realDays.map(d => d.count), 0);
+    const streak = calcStreak(realDays);
+
+    animateCount('s-total',  total);
+    animateCount('s-streak', streak);
+    animateCount('s-best',   best);
+
+    document.getElementById('handle-sub').textContent =
+      `${total.toLocaleString()} contributions in the last year`;
+
+    // FIX 3: pass realStart directly — no independent recomputation
+    renderGrid(days, realStart, endDate);
+
+    document.getElementById('footer-updated').textContent =
+      `updated ${new Date().toLocaleString('en-US', {
+        month: 'short', day: 'numeric',
+        hour: 'numeric', minute: '2-digit',
+      })}`;
+
+    document.getElementById('skeleton').style.display = 'none';
+    document.getElementById('card').classList.add('visible');
+
+  } catch (e) {
+    document.getElementById('skeleton').style.display = 'none';
+    errEl.textContent = `could not load contributions: ${e.message}`;
+    errEl.classList.add('visible');
+    document.getElementById('handle-sub').textContent = 'failed to load';
+  }
+}
+
+function animateCount(id, target) {
+  const el = document.getElementById(id);
+  const duration = 900;
+  const start = performance.now();
+  function step(now) {
+    const t    = Math.min((now - start) / duration, 1);
+    const ease = 1 - Math.pow(1 - t, 3);
+    el.textContent = Math.round(ease * target).toLocaleString();
+    if (t < 1) requestAnimationFrame(step);
+  }
+  requestAnimationFrame(step);
+}
+
+loadContributions();
+</script>
+</body>
+</html>
