@@ -253,12 +253,14 @@ body::before {
 .day-lbl {
   font-size: 8.5px;
   color: var(--muted);
-  height: 13px;
-  line-height: 13px;
+  height: 11px;
+  line-height: 11px;
   font-family: 'Space Mono', monospace;
   text-align: right;
   padding-right: 4px;
 }
+/* gap between day-label rows mirrors the 3px grid row-gap */
+.day-lbl + .day-lbl { margin-top: 3px; }
 
 .scroll-area {
   flex: 1;
@@ -269,26 +271,41 @@ body::before {
 .scroll-area::-webkit-scrollbar { height: 3px; }
 .scroll-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
 
-/* Month labels are absolutely positioned at (week_index * column_pitch)
-   so they line up exactly with the grid column beneath them, regardless
-   of label text width. Column pitch = 11px cell + 3px gap = 14px,
-   matching .grid/.week-col below. */
+/* ── MONTH HEADER ROW ──
+   CSS Grid with the same column template as the heatmap grid below.
+   grid-template-columns is set dynamically in JS to repeat(N, 11px)
+   with column-gap: 3px, mirroring the heatmap exactly.
+   Each month label is placed via grid-column-start. */
 .months-row {
-  position: relative;
-  height: 12px;
+  display: grid;
+  column-gap: 3px;
+  /* grid-template-columns set by JS: repeat(weekCount, 11px) */
+  height: 14px;
   margin-bottom: 5px;
+  align-items: end;
 }
 .month-lbl {
-  position: absolute;
-  top: 0;
   font-size: 9px;
   color: var(--muted);
   font-family: 'Space Mono', monospace;
   white-space: nowrap;
+  line-height: 1;
+  /* allow label text to overflow its narrow 11px column without clipping */
+  overflow: visible;
 }
 
-.grid { display: flex; gap: 3px; }
-.week-col { display: flex; flex-direction: column; gap: 3px; }
+/* ── HEATMAP GRID ──
+   Flat CSS Grid: columns = week count, rows = 7 (days).
+   grid-auto-flow: column fills cells week-by-week (top-to-bottom,
+   then left-to-right), matching GitHub's layout.
+   grid-template-columns is set dynamically in JS. */
+.grid {
+  display: grid;
+  grid-template-rows: repeat(7, 11px);
+  grid-auto-flow: column;
+  gap: 3px;
+  /* grid-template-columns set by JS: repeat(weekCount, 11px) */
+}
 
 .cell {
   width: 11px;
@@ -542,8 +559,13 @@ body::before {
 const USERNAME = 'AsyncNigam';
 const PALETTE = ['#0e1318','#003d28','#006644','#00a36a','#00e5a0'];
 
-// Must match the CSS: .cell width (11px) + .week-col/.grid gap (3px)
-const COL_PITCH = 14;
+// Column width in the CSS Grid (px).  Gap is always 3px (set in CSS).
+const CELL_SIZE = 11;
+
+// Minimum column-index gap between two rendered month labels.
+// At 11px + 3px pitch, 3 columns ≈ 42px — enough for a 3-char abbreviation
+// in 9px Space Mono without visual overlap.
+const MIN_COL_GAP = 3;
 
 function getColor(count, max) {
   if (count === 0) return PALETTE[0];
@@ -602,26 +624,58 @@ function formatDate(d) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+/**
+ * renderGrid — builds both the month-header row and the contribution grid.
+ *
+ * Architecture (post-refactor):
+ *   1. Partition `days` into week columns (7-day buckets).
+ *   2. Compute the 1-based grid-column where each new YYYY-MM first appears.
+ *   3. Set identical `grid-template-columns: repeat(weekCount, 11px)` and
+ *      `column-gap: 3px` on both `.months-row` and `.grid`, guaranteeing
+ *      structural alignment without any pixel-math constants.
+ *   4. Place each month `<span>` via `grid-column-start`, skipping any label
+ *      whose column is fewer than MIN_COL_GAP columns from the previous
+ *      label (explicit overlap prevention).
+ *   5. Emit cells into the flat `.grid` in column-major order; CSS
+ *      `grid-auto-flow: column` fills them into the correct week columns.
+ *
+ * Performance:
+ *   - DOM writes are batched via DocumentFragment (1 reflow for month row,
+ *     1 reflow for grid).  Total: 2 reflows per render.
+ *   - Cell count: ≤ 371 (53×7).  Month labels: ≤ 13.  Both are O(n) linear
+ *     passes with negligible overhead (~0.5ms on modern hardware).
+ *   - No `offsetWidth` reads or forced synchronous layouts.
+ */
 function renderGrid(days, realStart, endDate) {
-  const grid = document.getElementById('grid');
-  grid.innerHTML = '';
+  const grid    = document.getElementById('grid');
+  const mRow    = document.getElementById('months-row');
   const tooltip = document.getElementById('tooltip');
+
+  grid.innerHTML = '';
+  mRow.innerHTML = '';
+
   const max = Math.max(...days.map(d => d.count), 1);
 
-  // Build weeks (7-day columns)
+  // ── 1. Build weeks (7-day columns) ──
   const weeks = [];
   let week = [];
   days.forEach((d, i) => {
     week.push(d);
     if ((i + 1) % 7 === 0) { weeks.push(week); week = []; }
   });
-  if (week.length) weeks.push(week);
+  if (week.length) {
+    // Pad the final partial week to 7 so grid-auto-flow stays aligned.
+    while (week.length < 7) week.push(null);
+    weeks.push(week);
+  }
 
-  // Month label positions: first week-column index where that year-month
-  // appears. Keyed by "YYYY-MM" (not just "MM") so two different years'
-  // occurrences of the same month number near the edges of the 365-day
-  // window can never collide/overwrite each other.
-  const monthPos = {};
+  const weekCount = weeks.length; // typically 53, occasionally 54
+
+  // ── 2. Calculate month offsets ──
+  // monthPos maps "YYYY-MM" → 0-based week index where it first appears.
+  // Keyed by full YYYY-MM so the same calendar month in different years
+  // (near the edges of the 365-day window) can never collide.
+  const monthPos   = {};
   const monthOrder = [];
   weeks.forEach((w, wi) => {
     w.forEach(d => {
@@ -634,35 +688,39 @@ function renderGrid(days, realStart, endDate) {
     });
   });
 
-  const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  const mNames = ['Jan','Feb','Mar','Apr','May','Jun',
+                   'Jul','Aug','Sep','Oct','Nov','Dec'];
 
-  // Render month labels as absolutely-positioned elements at
-  // (week_index * COL_PITCH)px, so each label sits exactly above its
-  // matching grid column regardless of the label text's own width, and
-  // regardless of how many labels come before it.
-  const mRow = document.getElementById('months-row');
-  mRow.innerHTML = '';
-  mRow.style.width = (weeks.length * COL_PITCH) + 'px';
+  // ── 3. Apply identical grid-template-columns to both rows ──
+  const colTemplate = `repeat(${weekCount}, ${CELL_SIZE}px)`;
+  mRow.style.gridTemplateColumns = colTemplate;
+  grid.style.gridTemplateColumns = colTemplate;
 
-  const MIN_GAP_PX = 26; // skip a label if it would overlap the previous one
-  let lastLeft = -Infinity;
+  // ── 4. Render month labels into the CSS Grid ──
+  // Each label is placed at grid-column-start = (weekIndex + 1) because
+  // CSS Grid lines are 1-based.  Labels that would land fewer than
+  // MIN_COL_GAP columns from the previous label are suppressed.
+  const mFrag = document.createDocumentFragment();
+  let lastCol = -Infinity; // last placed grid-column (1-based)
+
   monthOrder.forEach(ym => {
-    const wi = monthPos[ym];
-    const left = wi * COL_PITCH;
-    if (left - lastLeft < MIN_GAP_PX) return;
-    lastLeft = left;
+    const col = monthPos[ym] + 1; // 1-based grid-column-start
+    if (col - lastCol < MIN_COL_GAP) return; // overlap guard
+    lastCol = col;
+
     const el = document.createElement('span');
     el.className = 'month-lbl';
     el.textContent = mNames[parseInt(ym.slice(5, 7), 10) - 1];
-    el.style.left = left + 'px';
-    mRow.appendChild(el);
+    el.style.gridColumnStart = col;
+    mFrag.appendChild(el);
   });
+  mRow.appendChild(mFrag); // single reflow
 
-  // Draw cells
+  // ── 5. Render cells in column-major order (week by week, day 0-6) ──
   const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+  const cFrag = document.createDocumentFragment();
+
   weeks.forEach(w => {
-    const col = document.createElement('div');
-    col.className = 'week-col';
     for (let i = 0; i < 7; i++) {
       const cell = document.createElement('div');
       cell.className = 'cell';
@@ -682,10 +740,10 @@ function renderGrid(days, realStart, endDate) {
       } else {
         cell.style.background = 'transparent';
       }
-      col.appendChild(cell);
+      cFrag.appendChild(cell);
     }
-    grid.appendChild(col);
   });
+  grid.appendChild(cFrag); // single reflow
 
   document.getElementById('range-label').textContent =
     `${formatDate(realStart)} → ${formatDate(endDate)}`;
