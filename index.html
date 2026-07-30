@@ -236,22 +236,10 @@ body::before {
 }
 
 /* ── HEATMAP ── */
-.months-row {
-  display: flex;
-  padding-left: 28px;
-  margin-bottom: 5px;
-  overflow: hidden;
-}
-.month-lbl {
-  font-size: 9px;
-  color: var(--muted);
-  font-family: 'Space Mono', monospace;
-  flex-shrink: 0;
-}
-
-.grid-wrap { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 4px; }
-.grid-wrap::-webkit-scrollbar { height: 3px; }
-.grid-wrap::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+/* grid-wrap holds: fixed day-of-week labels on the left, then a single
+   scrollable area containing BOTH the months row and the grid, stacked
+   vertically, so they always scroll/align together. */
+.grid-wrap { display: flex; gap: 4px; align-items: flex-start; }
 
 .day-lbls {
   display: flex;
@@ -259,7 +247,8 @@ body::before {
   gap: 0;
   width: 26px;
   flex-shrink: 0;
-  padding-top: 1px;
+  /* pushed down to sit level with the grid rows, below the months row */
+  margin-top: 17px;
 }
 .day-lbl {
   font-size: 8.5px;
@@ -269,6 +258,33 @@ body::before {
   font-family: 'Space Mono', monospace;
   text-align: right;
   padding-right: 4px;
+}
+
+.scroll-area {
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+.scroll-area::-webkit-scrollbar { height: 3px; }
+.scroll-area::-webkit-scrollbar-thumb { background: var(--border2); border-radius: 2px; }
+
+/* Month labels are absolutely positioned at (week_index * column_pitch)
+   so they line up exactly with the grid column beneath them, regardless
+   of label text width. Column pitch = 11px cell + 3px gap = 14px,
+   matching .grid/.week-col below. */
+.months-row {
+  position: relative;
+  height: 12px;
+  margin-bottom: 5px;
+}
+.month-lbl {
+  position: absolute;
+  top: 0;
+  font-size: 9px;
+  color: var(--muted);
+  font-family: 'Space Mono', monospace;
+  white-space: nowrap;
 }
 
 .grid { display: flex; gap: 3px; }
@@ -484,7 +500,7 @@ body::before {
     </div>
 
     <div class="range-label" id="range-label"></div>
-    <div class="months-row" id="months-row"></div>
+
     <div class="grid-wrap">
       <div class="day-lbls">
         <div class="day-lbl"></div>
@@ -495,8 +511,12 @@ body::before {
         <div class="day-lbl">Fri</div>
         <div class="day-lbl"></div>
       </div>
-      <div class="grid" id="grid"></div>
+      <div class="scroll-area" id="scroll-area">
+        <div class="months-row" id="months-row"></div>
+        <div class="grid" id="grid"></div>
+      </div>
     </div>
+
     <div class="legend">
       <span class="leg-lbl">less</span>
       <div class="leg-cell" style="background:var(--g0);border:1px solid var(--border2)"></div>
@@ -522,6 +542,9 @@ body::before {
 const USERNAME = 'AsyncNigam';
 const PALETTE = ['#0e1318','#003d28','#006644','#00a36a','#00e5a0'];
 
+// Must match the CSS: .cell width (11px) + .week-col/.grid gap (3px)
+const COL_PITCH = 14;
+
 function getColor(count, max) {
   if (count === 0) return PALETTE[0];
   const r = count / max;
@@ -537,9 +560,6 @@ function today() {
   return d;
 }
 
-// FIX 1 & 2: renamed return key from `startDate` → `realStart` everywhere,
-// and compute realStart cleanly via date arithmetic that can't produce
-// negative getDate() values (setDate handles month/year roll-over natively).
 function getLast365(contributions) {
   const map = {};
   contributions.forEach(c => (map[c.date] = c.count));
@@ -566,9 +586,6 @@ function getLast365(contributions) {
     cur.setDate(cur.getDate() + 1);
   }
 
-  // FIX 3: return realStart (the human-readable window start) separately from
-  // snapStart so the caller can use the correct date for the range label,
-  // instead of recomputing it independently and risking a ±6-day mismatch.
   return { days: result, realStart, endDate: todayD };
 }
 
@@ -585,8 +602,6 @@ function formatDate(d) {
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-// FIX 3 (cont.): renderGrid now receives realStart directly and uses it
-// for the range label — no independent recomputation.
 function renderGrid(days, realStart, endDate) {
   const grid = document.getElementById('grid');
   grid.innerHTML = '';
@@ -602,31 +617,46 @@ function renderGrid(days, realStart, endDate) {
   });
   if (week.length) weeks.push(week);
 
-  // Month label positions: first week-column index where that month appears
+  // Month label positions: first week-column index where that year-month
+  // appears. Keyed by "YYYY-MM" (not just "MM") so two different years'
+  // occurrences of the same month number near the edges of the 365-day
+  // window can never collide/overwrite each other.
   const monthPos = {};
+  const monthOrder = [];
   weeks.forEach((w, wi) => {
     w.forEach(d => {
       if (!d || !d.real) return;
-      const m = d.date.slice(5, 7);
-      if (!(m in monthPos)) monthPos[m] = wi;
+      const ym = d.date.slice(0, 7); // "YYYY-MM"
+      if (!(ym in monthPos)) {
+        monthPos[ym] = wi;
+        monthOrder.push(ym);
+      }
     });
   });
 
   const mNames = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+  // Render month labels as absolutely-positioned elements at
+  // (week_index * COL_PITCH)px, so each label sits exactly above its
+  // matching grid column regardless of the label text's own width, and
+  // regardless of how many labels come before it.
   const mRow = document.getElementById('months-row');
   mRow.innerHTML = '';
-  for (let wi = 0; wi < weeks.length; wi++) {
+  mRow.style.width = (weeks.length * COL_PITCH) + 'px';
+
+  const MIN_GAP_PX = 26; // skip a label if it would overlap the previous one
+  let lastLeft = -Infinity;
+  monthOrder.forEach(ym => {
+    const wi = monthPos[ym];
+    const left = wi * COL_PITCH;
+    if (left - lastLeft < MIN_GAP_PX) return;
+    lastLeft = left;
     const el = document.createElement('span');
-    const m = Object.keys(monthPos).find(k => monthPos[k] === wi);
-    if (m) {
-      el.className = 'month-lbl';
-      el.textContent = mNames[parseInt(m, 10) - 1];
-      el.style.cssText = 'width:39px;flex-shrink:0;display:inline-block;';
-    } else {
-      el.style.cssText = 'width:14px;flex-shrink:0;display:inline-block;';
-    }
+    el.className = 'month-lbl';
+    el.textContent = mNames[parseInt(ym.slice(5, 7), 10) - 1];
+    el.style.left = left + 'px';
     mRow.appendChild(el);
-  }
+  });
 
   // Draw cells
   const DAY_NAMES = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -657,7 +687,6 @@ function renderGrid(days, realStart, endDate) {
     grid.appendChild(col);
   });
 
-  // Range label now uses the realStart passed in, not a recomputed value
   document.getElementById('range-label').textContent =
     `${formatDate(realStart)} → ${formatDate(endDate)}`;
 }
@@ -676,7 +705,6 @@ async function loadContributions() {
     avatarImg.src = `https://github.com/${USERNAME}.png?size=96`;
     avatarImg.onerror = () => { avatarImg.src = ''; };
 
-    // FIX 1: destructure using the correct key name `realStart` (was `startDate`)
     const { days, realStart, endDate } = getLast365(json.contributions);
     const realDays = days.filter(d => d.real);
 
@@ -691,7 +719,6 @@ async function loadContributions() {
     document.getElementById('handle-sub').textContent =
       `${total.toLocaleString()} contributions in the last year`;
 
-    // FIX 3: pass realStart directly — no independent recomputation
     renderGrid(days, realStart, endDate);
 
     document.getElementById('footer-updated').textContent =
